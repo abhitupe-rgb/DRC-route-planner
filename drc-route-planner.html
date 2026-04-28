@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DRC · Cylinder Distribution Route Plan</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:#f8fafc;color:#0f172a;min-height:100vh}
+.app{max-width:900px;margin:0 auto;padding:20px 16px}
+.header{border-bottom:2px solid #1e3a8a;padding-bottom:16px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.header-left .eyebrow{font-family:'DM Mono',monospace;font-size:10px;color:#2563eb;font-weight:700;letter-spacing:.12em;margin-bottom:4px}
+.header-left h1{font-size:22px;font-weight:700;color:#0f172a}
+.header-left .sub{font-size:12px;color:#64748b;margin-top:4px}
+.header-right{text-align:right;flex-shrink:0}
+.header-right .cap-label{font-family:'DM Mono',monospace;font-size:10px;color:#94a3b8}
+.header-right .cap-val{font-family:'DM Mono',monospace;font-size:24px;font-weight:700;color:#1e3a8a}
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;flex-wrap:wrap}
+.tab-btn{padding:7px 16px;border-radius:6px;font-family:'DM Mono',monospace;font-size:11px;font-weight:600;cursor:pointer;border:none;background:transparent;color:#64748b;transition:all .15s}
+.tab-btn.active{background:#1e40af;color:#fff}
+.tab-btn:hover:not(.active){background:#f1f5f9;color:#374151}
+.panel{display:none}.panel.active{display:block}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.stat-card{padding:16px 18px;border-radius:10px;color:#fff}
+.stat-card .val{font-family:'DM Mono',monospace;font-size:28px;font-weight:700}
+.stat-card .lbl{font-size:11px;opacity:.85;margin-top:2px}
+.stat-card .sub{font-size:10px;opacity:.55;margin-top:1px}
+.bg-navy{background:#1e3a8a}.bg-teal{background:#0c4a6e}.bg-indigo{background:#1e1b4b}.bg-green{background:#14532d}
+
+/* Feasibility bars */
+.feas-section h3{font-family:'DM Mono',monospace;font-size:11px;font-weight:700;color:#374151;letter-spacing:.05em;margin-bottom:12px}
+.feas-row{margin-bottom:10px}
+.feas-header{display:flex;justify-content:space-between;font-size:12px;color:#374151;margin-bottom:3px;font-weight:600}
+.feas-header span:last-child{color:#6b7280;font-weight:400}
+.feas-bar-bg{height:6px;border-radius:3px;background:#e5e7eb}
+.feas-bar{height:100%;border-radius:3px;transition:width .4s}
+.feas-desc{font-size:10px;color:#9ca3af;margin-top:2px}
+
+/* Observations box */
+.obs-box{padding:14px 16px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;margin-top:20px}
+.obs-box h4{font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px}
+.obs-box p{font-size:12px;color:#78350f;line-height:1.8}
+
+/* Route accordion */
+.route-info{font-size:12px;color:#0369a1;padding:10px 12px;background:#f0f9ff;border-radius:6px;margin:8px 0 12px}
+.accordion{margin-bottom:10px;border:1.5px solid #e2e8f0;border-radius:10px;overflow:hidden;transition:border-color .2s}
+.accordion.open{border-color:var(--ac)}
+.accordion-header{padding:12px 16px;background:#fff;cursor:pointer;display:flex;align-items:center;gap:12px;border:none;width:100%;text-align:left}
+.accordion.open .accordion-header{background:var(--ac-bg)}
+.ac-dot{width:10px;height:10px;border-radius:50%;background:var(--ac);flex-shrink:0}
+.ac-title{flex:1}
+.ac-title strong{font-size:13px;font-weight:700;color:#111827;display:block}
+.ac-title span{font-size:11px;color:#6b7280}
+.ac-trucks{font-size:13px;font-weight:700;color:var(--ac)}
+.ac-arrow{font-size:12px;color:#9ca3af;margin-left:8px}
+.accordion-body{display:none;padding:0 16px 16px}
+.accordion.open .accordion-body{display:block}
+.route-hint{padding:10px 12px;background:#f0f9ff;border-radius:6px;font-size:11px;color:#0369a1;margin-bottom:12px}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:#f8fafc}
+th{padding:7px 10px;text-align:left;font-family:'DM Mono',monospace;font-size:10px;color:#374151;font-weight:700;border-bottom:2px solid #e2e8f0}
+td{padding:7px 10px;border-bottom:1px solid #f1f5f9}
+tr:nth-child(even) td{background:#fafafa}
+tfoot tr{background:#f1f5f9}
+tfoot td{padding:8px 10px;font-weight:700;font-size:12px}
+.type-badge{font-size:10px;padding:1px 7px;border-radius:10px;background:#e0f2fe;color:#0369a1}
+
+/* Schedule */
+.month-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:16px}
+.month-btn{padding:5px 11px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#374151;transition:all .15s}
+.month-btn.active{background:#1e40af;color:#fff;border-color:#1e40af}
+.sched-table th{background:#1e3a8a;color:#fff;font-family:'DM Mono',monospace;font-size:10px}
+.sched-table td{text-align:center}
+.sched-table td:first-child{text-align:left}
+.check-circle{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.dash-circle{width:28px;height:28px;border-radius:50%;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:#d1d5db;font-size:16px}
+.freq-badge{font-size:10px;font-weight:600;padding:3px 10px;border-radius:20px}
+.sched-note{margin-top:14px;padding:12px 16px;background:#f0fdf4;border-radius:8px;border:1px solid #86efac;font-size:12px;color:#166534;line-height:1.7}
+.sched-note strong{color:#15803d}
+
+/* Monitor */
+.route-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.rf-btn{padding:6px 14px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1.5px solid #e2e8f0;background:#fff;color:#6b7280;transition:all .15s}
+.monitor-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.mon-stat{padding:12px 14px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0}
+.mon-stat .val{font-family:'DM Mono',monospace;font-size:20px;font-weight:700}
+.mon-stat .lbl{font-size:10px;color:#6b7280;margin-top:2px}
+.progress-bar-bg{height:4px;border-radius:2px;background:#e5e7eb;margin-bottom:16px}
+.progress-bar{height:100%;border-radius:2px;transition:width .3s}
+input[type=number]{width:58px;padding:3px 6px;border-radius:4px;border:1px solid #d1d5db;font-family:'DM Mono',monospace;font-size:12px}
+input[type=text]{width:100%;padding:3px 8px;border-radius:4px;border:1px solid #e2e8f0;font-size:11px;color:#374151;background:transparent}
+input[type=checkbox]{accent-color:#1e40af;width:14px;height:14px;cursor:pointer}
+.mon-note{margin-top:12px;padding:10px 14px;background:#fefce8;border-radius:6px;border:1px solid #fcd34d;font-size:11px;color:#92400e}
+
+/* Feasibility table */
+.sort-bar{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.sort-bar span{font-size:11px;color:#6b7280;font-weight:600}
+.sort-btn{padding:4px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#374151;transition:all .15s}
+.sort-btn.active{background:#1e40af;color:#fff}
+.tier-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.tier-card{padding:10px 14px;border-radius:8px}
+.tier-card .tc-head{display:flex;justify-content:space-between;align-items:center}
+.tier-card .tc-name{font-weight:700;font-size:12px}
+.tier-card .tc-count{font-family:'DM Mono',monospace;font-weight:700;font-size:18px}
+.tier-card .tc-desc{font-size:10px;opacity:.8;margin-top:2px}
+.badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;border:1px solid transparent}
+
+@media(max-width:600px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .tier-grid{grid-template-columns:1fr}
+  .monitor-stats{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="eyebrow">DRC · KINSHASA OXYGEN PROGRAMME</div>
+      <h1>Cylinder Distribution Route Plan</h1>
+      <div class="sub">Hub: Cliniques Universitaires de Kinshasa (CUK) · 50 facilities · 2,908 cylinders/month</div>
+    </div>
+    <div class="header-right">
+      <div class="cap-label">TRUCK CAP</div>
+      <div class="cap-val">59</div>
+      <div class="cap-label">cyl / run</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('overview')">📊 Overview</button>
+    <button class="tab-btn" onclick="showTab('routes')">🗺 Route Plan</button>
+    <button class="tab-btn" onclick="showTab('schedule')">📅 Schedule</button>
+    <button class="tab-btn" onclick="showTab('monitor')">✅ Monitor</button>
+    <button class="tab-btn" onclick="showTab('feasibility')">⚡ Feasibility</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="tab-overview" class="panel active">
+    <div class="stats-grid">
+      <div class="stat-card bg-navy"><div class="val">50</div><div class="lbl">Total Facilities</div><div class="sub">across Kinshasa</div></div>
+      <div class="stat-card bg-teal"><div class="val">2,908</div><div class="lbl">Cylinders / Month</div><div class="sub">from CUK hub</div></div>
+      <div class="stat-card bg-indigo"><div class="val">5</div><div class="lbl">Routes Active</div><div class="sub">trucks required</div></div>
+      <div class="stat-card bg-green"><div class="val">9</div><div class="lbl">Highly Feasible</div><div class="sub">optimal facilities</div></div>
+    </div>
+    <div class="feas-section">
+      <h3>FEASIBILITY DISTRIBUTION</h3>
+      <div class="feas-row">
+        <div class="feas-header"><span>Highly Feasible</span><span>9 facilities (18%)</span></div>
+        <div class="feas-bar-bg"><div class="feas-bar" style="width:18%;background:#16a34a"></div></div>
+        <div class="feas-desc">&lt; 30km, ≥30 cyl/month — optimal volume &amp; distance</div>
+      </div>
+      <div class="feas-row">
+        <div class="feas-header"><span>Feasible</span><span>35 facilities (70%)</span></div>
+        <div class="feas-bar-bg"><div class="feas-bar" style="width:70%;background:#ca8a04"></div></div>
+        <div class="feas-desc">30–50km OR 15–29 cyl/month — viable with planning</div>
+      </div>
+      <div class="feas-row">
+        <div class="feas-header"><span>Marginal</span><span>4 facilities (8%)</span></div>
+        <div class="feas-bar-bg"><div class="feas-bar" style="width:8%;background:#ea580c"></div></div>
+        <div class="feas-desc">50–80km OR 9–14 cyl/month — high cost per cylinder</div>
+      </div>
+      <div class="feas-row">
+        <div class="feas-header"><span>Not Recommended</span><span>2 facilities (4%)</span></div>
+        <div class="feas-bar-bg"><div class="feas-bar" style="width:4%;background:#dc2626"></div></div>
+        <div class="feas-desc">&gt; 80km — consider sub-depot or quarterly consolidation</div>
+      </div>
+    </div>
+    <div class="obs-box">
+      <h4>⚠ Key Observations</h4>
+      <p>
+        • <strong>H33 Matete HGR</strong> consumes 114 cyl/month at only 17km — highest priority stop on any route.<br>
+        • <strong>H9 CUK</strong> (1,432 cyl/month) is the hub itself — self-supplied, not counted in distribution.<br>
+        • <strong>H7 Maluku</strong> (100km) and <strong>H44 Saint Raymond</strong> (89km) are outliers. A sub-depot arrangement is recommended.<br>
+        • <strong>14 facilities</strong> within 20km generate 62% of total volume — prioritise this ring for highest efficiency.
+      </p>
+    </div>
+  </div>
+
+  <!-- ROUTES -->
+  <div id="tab-routes" class="panel">
+    <div class="route-info">Truck capacity: 59 cylinders max · Hub: CUK · Routes designed by geographic zone.</div>
+
+    <!-- R1 -->
+    <div class="accordion" id="acc-R1" style="--ac:#2563EB;--ac-bg:#eff6ff">
+      <button class="accordion-header" onclick="toggleAcc('R1')">
+        <div class="ac-dot"></div>
+        <div class="ac-title"><strong>Route 1 — Inner City Core</strong><span>&lt;15km · 7 facilities · 131 cyl/month · Weekly</span></div>
+        <div class="ac-trucks">1 truck</div>
+        <div class="ac-arrow">▼</div>
+      </button>
+      <div class="accordion-body">
+        <div class="route-hint">💡 Highest density zone; short runs, multiple drop-offs possible same day.</div>
+        <table>
+          <thead><tr><th>#</th><th>Facility</th><th>Type</th><th>Beds</th><th>Cyl/Mo</th><th>Distance</th><th>Tier</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Emeraude Clinique</td><td><span class="type-badge">CL</span></td><td>53</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">22</td><td>10.8km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>2</td><td>Rene de Haes</td><td><span class="type-badge">CH</span></td><td>76</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">33</td><td>11.4km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>3</td><td>CPH Kikesa</td><td><span class="type-badge">CH</span></td><td>69</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">19</td><td>13.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>4</td><td>CME Ngaba Hôpital</td><td><span class="type-badge">H</span></td><td>74</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">21</td><td>14.0km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>5</td><td>Kabila HGR</td><td><span class="type-badge">HGR</span></td><td>45</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">13</td><td>15.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>6</td><td>CMASS Hôpital</td><td><span class="type-badge">H</span></td><td>48</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">13</td><td>16.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>7</td><td>St Gabriel</td><td><span class="type-badge">CH</span></td><td>78</td><td style="font-weight:700;color:#2563EB;font-family:'DM Mono',monospace">17</td><td>15.2km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">TOTALS</td><td style="color:#2563EB;font-family:'DM Mono',monospace">138</td><td colspan="2">3% over — split 1 stop if needed</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- R2 -->
+    <div class="accordion" id="acc-R2" style="--ac:#0891B2;--ac-bg:#ecfeff">
+      <button class="accordion-header" onclick="toggleAcc('R2')">
+        <div class="ac-dot"></div>
+        <div class="ac-title"><strong>Route 2 — North &amp; Northwest</strong><span>15–30km · 12 facilities · 349 cyl/month · Bi-weekly</span></div>
+        <div class="ac-trucks">6 trucks</div>
+        <div class="ac-arrow">▼</div>
+      </button>
+      <div class="accordion-body">
+        <div class="route-hint">💡 Mix of HGRs and smaller facilities. H33 (Matete, 114 cyl) — prioritise first stop.</div>
+        <table>
+          <thead><tr><th>#</th><th>Facility</th><th>Type</th><th>Beds</th><th>Cyl/Mo</th><th>Distance</th><th>Tier</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Matete HGR ⭐</td><td><span class="type-badge">HGR</span></td><td>86</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">114</td><td>17km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>2</td><td>Yolo Médical</td><td><span class="type-badge">CM</span></td><td>86</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">42</td><td>18.6km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>3</td><td>Ngondo Maria</td><td><span class="type-badge">CS</span></td><td>90</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">25</td><td>19.2km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>4</td><td>Bondeko HGR</td><td><span class="type-badge">HGR</span></td><td>213</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">42</td><td>19.4km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>5</td><td>Saint Joseph</td><td><span class="type-badge">HGR</span></td><td>209</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">14</td><td>21km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>6</td><td>Akram Kingabwa</td><td><span class="type-badge">CH</span></td><td>227</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">61</td><td>24.2km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>7</td><td>CHEN Hôpital</td><td><span class="type-badge">H</span></td><td>55</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">15</td><td>24km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>8</td><td>Lisungi</td><td><span class="type-badge">CH</span></td><td>81</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">22</td><td>23.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>9</td><td>Victoria</td><td><span class="type-badge">H</span></td><td>55</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">15</td><td>23.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>10</td><td>HMG Badiadingi</td><td><span class="type-badge">H</span></td><td>56</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">16</td><td>26.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>11</td><td>La Candeur</td><td><span class="type-badge">CS</span></td><td>60</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">17</td><td>26.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>12</td><td>Kisenso HGR</td><td><span class="type-badge">HGR</span></td><td>103</td><td style="font-weight:700;color:#0891B2;font-family:'DM Mono',monospace">30</td><td>20.4km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">TOTALS</td><td style="color:#0891B2;font-family:'DM Mono',monospace">413</td><td colspan="2">6–7 truck runs/month</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- R3 -->
+    <div class="accordion" id="acc-R3" style="--ac:#7C3AED;--ac-bg:#f5f3ff">
+      <button class="accordion-header" onclick="toggleAcc('R3')">
+        <div class="ac-dot"></div>
+        <div class="ac-title"><strong>Route 3 — East Corridor</strong><span>20–45km · 10 facilities · 363 cyl/month · Bi-weekly</span></div>
+        <div class="ac-trucks">6 trucks</div>
+        <div class="ac-arrow">▼</div>
+      </button>
+      <div class="accordion-body">
+        <div class="route-hint">💡 East-facing route; H20 (67 cyl) and H24 (45 cyl) are highest-volume stops.</div>
+        <table>
+          <thead><tr><th>#</th><th>Facility</th><th>Type</th><th>Beds</th><th>Cyl/Mo</th><th>Distance</th><th>Tier</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Biamba Marie Mutombo HGR</td><td><span class="type-badge">HGR</span></td><td>150</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">41</td><td>29.8km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>2</td><td>Ndjili HGR</td><td><span class="type-badge">HGR</span></td><td>155</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">42</td><td>30.6km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>3</td><td>Roi Baudouin 1</td><td><span class="type-badge">HGR</span></td><td>152</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">41</td><td>30km</td><td><span class="badge" style="background:#dcfce7;color:#16a34a;border-color:#16a34a40">Highly Feasible</span></td></tr>
+            <tr><td>4</td><td>Kintambo Maternité</td><td><span class="type-badge">HGR</span></td><td>72</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">20</td><td>31.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>5</td><td>Riviera Clinique</td><td><span class="type-badge">CL</span></td><td>80</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">22</td><td>27.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>6</td><td>Kingasani HGR</td><td><span class="type-badge">HGR</span></td><td>120</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">33</td><td>36.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>7</td><td>Kimbanguiste Hôpital</td><td><span class="type-badge">HGR</span></td><td>168</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">45</td><td>37.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>8</td><td>HCP Hôpital</td><td><span class="type-badge">HGR</span></td><td>158</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">43</td><td>37.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>9</td><td>HMC Kinshasa</td><td><span class="type-badge">HGR</span></td><td>250</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">67</td><td>37.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>10</td><td>Hpde Kalembelembe</td><td><span class="type-badge">HGR</span></td><td>142</td><td style="font-weight:700;color:#7C3AED;font-family:'DM Mono',monospace">39</td><td>35.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">TOTALS</td><td style="color:#7C3AED;font-family:'DM Mono',monospace">393</td><td colspan="2">6–7 truck runs/month</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- R4 -->
+    <div class="accordion" id="acc-R4" style="--ac:#D97706;--ac-bg:#fffbeb">
+      <button class="accordion-header" onclick="toggleAcc('R4')">
+        <div class="ac-dot"></div>
+        <div class="ac-title"><strong>Route 4 — West &amp; Far North</strong><span>30–55km · 14 facilities · 421 cyl/month · Bi-weekly</span></div>
+        <div class="ac-trucks">8 trucks</div>
+        <div class="ac-arrow">▼</div>
+      </button>
+      <div class="accordion-body">
+        <div class="route-hint">💡 Longest average distances; split into 2 sub-runs if needed. H32 (Makala, 54 cyl) and H26 (Kintambo, 47 cyl) are priority.</div>
+        <table>
+          <thead><tr><th>#</th><th>Facility</th><th>Type</th><th>Beds</th><th>Cyl/Mo</th><th>Distance</th><th>Tier</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Akram Binza Ozone</td><td><span class="type-badge">CH</span></td><td>104</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">28</td><td>34km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>2</td><td>Des Anges Clinique</td><td><span class="type-badge">CH</span></td><td>50</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">14</td><td>34.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>3</td><td>CME Barumbu</td><td><span class="type-badge">CH</span></td><td>75</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">21</td><td>35.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>4</td><td>Bumbu HGR</td><td><span class="type-badge">HGR</span></td><td>120</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">33</td><td>25.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>5</td><td>La Borne</td><td><span class="type-badge">CS</span></td><td>50</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">14</td><td>33.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>6</td><td>Makala Hôpital</td><td><span class="type-badge">HGR</span></td><td>200</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">54</td><td>41.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>7</td><td>Saint Ambroise</td><td><span class="type-badge">CS</span></td><td>80</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">32</td><td>41.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>8</td><td>Kintambo HGR</td><td><span class="type-badge">HGR</span></td><td>174</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">47</td><td>43.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>9</td><td>Mokali</td><td><span class="type-badge">CH</span></td><td>74</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">20</td><td>44.2km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>10</td><td>Voici l'Homme</td><td><span class="type-badge">CH</span></td><td>69</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">19</td><td>44.4km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>11</td><td>Nganda</td><td><span class="type-badge">CH</span></td><td>100</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">27</td><td>46.2km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>12</td><td>Ngaliema Médical Center</td><td><span class="type-badge">CH</span></td><td>85</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">23</td><td>47.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>13</td><td>CMOA Tshatshi (Military)</td><td><span class="type-badge">HM</span></td><td>82</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">22</td><td>50km</td><td><span class="badge" style="background:#ffedd5;color:#ea580c;border-color:#ea580c40">Marginal</span></td></tr>
+            <tr><td>14</td><td>Union Africaine Clinique</td><td><span class="type-badge">H</span></td><td>162</td><td style="font-weight:700;color:#D97706;font-family:'DM Mono',monospace">44</td><td>51.2km</td><td><span class="badge" style="background:#ffedd5;color:#ea580c;border-color:#ea580c40">Marginal</span></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">TOTALS</td><td style="color:#D97706;font-family:'DM Mono',monospace">398</td><td colspan="2">7 truck runs/month</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- R5 -->
+    <div class="accordion" id="acc-R5" style="--ac:#DC2626;--ac-bg:#fff1f2">
+      <button class="accordion-header" onclick="toggleAcc('R5')">
+        <div class="ac-dot"></div>
+        <div class="ac-title"><strong>Route 5 — Remote Outliers</strong><span>&gt;50km · 6 facilities · 129 cyl/month · Monthly</span></div>
+        <div class="ac-trucks">3 trucks</div>
+        <div class="ac-arrow">▼</div>
+      </button>
+      <div class="accordion-body">
+        <div class="route-hint">💡 H7 (Maluku, 100km) and H44 (Saint Raymond, 89km) require dedicated day-runs. Assess viability for sub-depot.</div>
+        <table>
+          <thead><tr><th>#</th><th>Facility</th><th>Type</th><th>Beds</th><th>Cyl/Mo</th><th>Distance</th><th>Tier</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Desmet Hospital Kinsuka</td><td><span class="type-badge">H</span></td><td>62</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">17</td><td>51km</td><td><span class="badge" style="background:#ffedd5;color:#ea580c;border-color:#ea580c40">Marginal</span></td></tr>
+            <tr><td>2</td><td>CMOA CETA Hôpital</td><td><span class="type-badge">H</span></td><td>50</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">14</td><td>56.6km</td><td><span class="badge" style="background:#ffedd5;color:#ea580c;border-color:#ea580c40">Marginal</span></td></tr>
+            <tr><td>3</td><td>Vijana</td><td><span class="type-badge">H</span></td><td>33</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">9</td><td>36.6km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>4</td><td>Biopharma 2</td><td><span class="type-badge">CH</span></td><td>92</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">25</td><td>37.8km</td><td><span class="badge" style="background:#fef9c3;color:#ca8a04;border-color:#ca8a0440">Feasible</span></td></tr>
+            <tr><td>5</td><td>CHE Maluku HGR</td><td><span class="type-badge">HGR</span></td><td>61</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">17</td><td>100km</td><td><span class="badge" style="background:#fee2e2;color:#dc2626;border-color:#dc262640">Not Recommended</span></td></tr>
+            <tr><td>6</td><td>Saint Raymond</td><td><span class="type-badge">CS</span></td><td>52</td><td style="font-weight:700;color:#DC2626;font-family:'DM Mono',monospace">52</td><td>89.4km</td><td><span class="badge" style="background:#fee2e2;color:#dc2626;border-color:#dc262640">Not Recommended</span></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">TOTALS</td><td style="color:#DC2626;font-family:'DM Mono',monospace">134</td><td colspan="2">Consider sub-depot for H7 &amp; H44</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div id="tab-schedule" class="panel">
+    <div class="month-tabs" id="month-tabs"></div>
+    <table class="sched-table">
+      <thead>
+        <tr>
+          <th style="padding:10px 14px">Route</th>
+          <th style="padding:10px 14px">Week 1</th>
+          <th style="padding:10px 14px">Week 2</th>
+          <th style="padding:10px 14px">Week 3</th>
+          <th style="padding:10px 14px">Week 4</th>
+          <th style="padding:10px 14px">Frequency</th>
+        </tr>
+      </thead>
+      <tbody id="sched-body"></tbody>
+    </table>
+    <div class="sched-note" id="sched-note"></div>
+  </div>
+
+  <!-- MONITOR -->
+  <div id="tab-monitor" class="panel">
+    <div class="route-filter" id="mon-filter"></div>
+    <div class="monitor-stats" id="mon-stats"></div>
+    <div class="progress-bar-bg"><div class="progress-bar" id="mon-progress" style="width:0%"></div></div>
+    <table>
+      <thead><tr><th>Facility</th><th>Planned</th><th>Delivered</th><th>On Time</th><th>Notes</th></tr></thead>
+      <tbody id="mon-table"></tbody>
+    </table>
+    <div class="mon-note">⚡ Data is session-only. Export monthly to your MOH register or shared spreadsheet.</div>
+  </div>
+
+  <!-- FEASIBILITY -->
+  <div id="tab-feasibility" class="panel">
+    <div class="sort-bar">
+      <span>Sort by:</span>
+      <button class="sort-btn active" onclick="sortFeas('dist')">Distance</button>
+      <button class="sort-btn" onclick="sortFeas('cyl')">Volume</button>
+      <button class="sort-btn" onclick="sortFeas('tier')">Tier</button>
+    </div>
+    <div class="tier-grid">
+      <div class="tier-card" style="background:#dcfce7;border:1px solid #16a34a40"><div class="tc-head"><span class="tc-name" style="color:#16a34a">Highly Feasible</span><span class="tc-count" style="color:#16a34a">9</span></div><div class="tc-desc" style="color:#16a34a">&lt; 30km, ≥30 cyl/month</div></div>
+      <div class="tier-card" style="background:#fef9c3;border:1px solid #ca8a0440"><div class="tc-head"><span class="tc-name" style="color:#ca8a04">Feasible</span><span class="tc-count" style="color:#ca8a04">35</span></div><div class="tc-desc" style="color:#ca8a04">30–50km OR 15–29 cyl/month</div></div>
+      <div class="tier-card" style="background:#ffedd5;border:1px solid #ea580c40"><div class="tc-head"><span class="tc-name" style="color:#ea580c">Marginal</span><span class="tc-count" style="color:#ea580c">4</span></div><div class="tc-desc" style="color:#ea580c">50–80km OR 9–14 cyl/month</div></div>
+      <div class="tier-card" style="background:#fee2e2;border:1px solid #dc262640"><div class="tc-head"><span class="tc-name" style="color:#dc2626">Not Recommended</span><span class="tc-count" style="color:#dc2626">2</span></div><div class="tc-desc" style="color:#dc2626">&gt; 80km distance from CUK</div></div>
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>Facility</th><th>Distance</th><th>Cyl/Mo</th><th>Tier</th><th>Recommendation</th></tr></thead>
+      <tbody id="feas-table"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const facilities = [
+  {id:"H1",name:"Akram Binza Ozone",type:"CH",beds:104,cyl:28,dist:34.0},
+  {id:"H2",name:"Akram Kingabwa",type:"CH",beds:227,cyl:61,dist:24.2},
+  {id:"H3",name:"Biamba Marie Mutombo HGR",type:"HGR",beds:150,cyl:41,dist:29.8},
+  {id:"H4",name:"Biopharma 2",type:"CH",beds:92,cyl:25,dist:37.8},
+  {id:"H5",name:"Bondeko HGR",type:"HGR",beds:213,cyl:42,dist:19.4},
+  {id:"H6",name:"Bumbu HGR",type:"HGR",beds:120,cyl:33,dist:25.8},
+  {id:"H7",name:"CHE Maluku HGR",type:"HGR",beds:61,cyl:17,dist:100.0},
+  {id:"H8",name:"CHEN Hôpital",type:"H",beds:55,cyl:15,dist:24.0},
+  {id:"H10",name:"CMASS Hôpital",type:"H",beds:48,cyl:13,dist:16.4},
+  {id:"H11",name:"CME Barumbu",type:"CH",beds:75,cyl:21,dist:35.6},
+  {id:"H12",name:"CME Ngaba Hôpital",type:"H",beds:74,cyl:21,dist:14.0},
+  {id:"H13",name:"CMOA CETA Hôpital",type:"H",beds:50,cyl:14,dist:56.6},
+  {id:"H14",name:"CMOA Tshatshi (Military)",type:"HM",beds:82,cyl:22,dist:50.0},
+  {id:"H15",name:"CPH Kikesa",type:"CH",beds:69,cyl:19,dist:13.4},
+  {id:"H16",name:"Des Anges Clinique",type:"CH",beds:50,cyl:14,dist:34.4},
+  {id:"H17",name:"Desmet Hospital Kinsuka",type:"H",beds:62,cyl:17,dist:51.0},
+  {id:"H18",name:"Emeraude Clinique",type:"CL",beds:53,cyl:22,dist:10.8},
+  {id:"H19",name:"HCP Hôpital",type:"HGR",beds:158,cyl:43,dist:37.6},
+  {id:"H20",name:"HMC Kinshasa",type:"HGR",beds:250,cyl:67,dist:37.6},
+  {id:"H21",name:"HMG Badiadingi",type:"H",beds:56,cyl:16,dist:26.6},
+  {id:"H22",name:"Hpde Kalembelembe",type:"HGR",beds:142,cyl:39,dist:35.8},
+  {id:"H23",name:"Kabila HGR",type:"HGR",beds:45,cyl:13,dist:15.8},
+  {id:"H24",name:"Kimbanguiste Hôpital",type:"HGR",beds:168,cyl:45,dist:37.6},
+  {id:"H25",name:"Kingasani HGR",type:"HGR",beds:120,cyl:33,dist:36.6},
+  {id:"H26",name:"Kintambo HGR",type:"HGR",beds:174,cyl:47,dist:43.8},
+  {id:"H27",name:"Kintambo Maternité",type:"HGR",beds:72,cyl:20,dist:31.6},
+  {id:"H28",name:"Kisenso HGR",type:"HGR",beds:103,cyl:30,dist:20.4},
+  {id:"H29",name:"La Borne",type:"CS",beds:50,cyl:14,dist:33.4},
+  {id:"H30",name:"La Candeur",type:"CS",beds:60,cyl:17,dist:26.8},
+  {id:"H31",name:"Lisungi",type:"CH",beds:81,cyl:22,dist:23.8},
+  {id:"H32",name:"Makala Hôpital",type:"HGR",beds:200,cyl:54,dist:41.6},
+  {id:"H33",name:"Matete HGR",type:"HGR",beds:86,cyl:114,dist:17.0},
+  {id:"H34",name:"Mokali",type:"CH",beds:74,cyl:20,dist:44.2},
+  {id:"H35",name:"Ndjili HGR",type:"HGR",beds:155,cyl:42,dist:30.6},
+  {id:"H36",name:"Ngaliema Médical Center",type:"CH",beds:85,cyl:23,dist:47.8},
+  {id:"H37",name:"Nganda",type:"CH",beds:100,cyl:27,dist:46.2},
+  {id:"H38",name:"Ngondo Maria",type:"CS",beds:90,cyl:25,dist:19.2},
+  {id:"H39",name:"Rene de Haes",type:"CH",beds:76,cyl:33,dist:11.4},
+  {id:"H40",name:"Riviera Clinique",type:"CL",beds:80,cyl:22,dist:27.4},
+  {id:"H41",name:"Roi Baudouin 1",type:"HGR",beds:152,cyl:41,dist:30.0},
+  {id:"H42",name:"Saint Ambroise",type:"CS",beds:80,cyl:32,dist:41.8},
+  {id:"H43",name:"Saint Joseph",type:"HGR",beds:209,cyl:14,dist:21.0},
+  {id:"H44",name:"Saint Raymond",type:"CS",beds:52,cyl:52,dist:89.4},
+  {id:"H45",name:"St Gabriel",type:"CH",beds:78,cyl:17,dist:15.2},
+  {id:"H46",name:"Union Africaine Clinique",type:"H",beds:162,cyl:44,dist:51.2},
+  {id:"H47",name:"Victoria",type:"H",beds:55,cyl:15,dist:23.8},
+  {id:"H48",name:"Vijana",type:"H",beds:33,cyl:9,dist:36.6},
+  {id:"H49",name:"Voici l'Homme",type:"CH",beds:69,cyl:19,dist:44.4},
+  {id:"H50",name:"Yolo Médical",type:"CM",beds:86,cyl:42,dist:18.6},
+];
+
+const routeGroups = {
+  R1:{name:"Route 1 — Inner City Core",color:"#2563EB",facs:["H18","H39","H15","H12","H23","H10","H45"],freq:"Weekly",weeks:[1,2,3,4]},
+  R2:{name:"Route 2 — North & NW",color:"#0891B2",facs:["H33","H50","H38","H5","H43","H2","H8","H31","H47","H21","H30","H28"],freq:"Bi-weekly",weeks:[1,3]},
+  R3:{name:"Route 3 — East Corridor",color:"#7C3AED",facs:["H3","H35","H41","H27","H40","H25","H24","H19","H20","H22"],freq:"Bi-weekly",weeks:[2,4]},
+  R4:{name:"Route 4 — West & Far North",color:"#D97706",facs:["H1","H16","H11","H6","H29","H32","H42","H26","H34","H49","H37","H36","H14","H46"],freq:"Bi-weekly",weeks:[1,3]},
+  R5:{name:"Route 5 — Remote Outliers",color:"#DC2626",facs:["H17","H13","H48","H4","H7","H44"],freq:"Monthly",weeks:[2]},
+};
+
+const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fMap = Object.fromEntries(facilities.map(f=>[f.id,f]));
+
+function getTier(f){
+  if(f.dist>80) return "Not Recommended";
+  if(f.dist>50) return "Marginal";
+  if(f.dist<=30&&f.cyl>=30) return "Highly Feasible";
+  return "Feasible";
+}
+function tierBadge(t){
+  const map={"Highly Feasible":"background:#dcfce7;color:#16a34a;border-color:#16a34a40","Feasible":"background:#fef9c3;color:#ca8a04;border-color:#ca8a0440","Marginal":"background:#ffedd5;color:#ea580c;border-color:#ea580c40","Not Recommended":"background:#fee2e2;color:#dc2626;border-color:#dc262640"};
+  return `<span class="badge" style="${map[t]}">${t}</span>`;
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function showTab(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── ACCORDION ─────────────────────────────────────────────────────────────────
+function toggleAcc(id){
+  const el=document.getElementById('acc-'+id);
+  const wasOpen=el.classList.contains('open');
+  document.querySelectorAll('.accordion').forEach(a=>{a.classList.remove('open');a.querySelector('.ac-arrow').textContent='▼';});
+  if(!wasOpen){el.classList.add('open');el.querySelector('.ac-arrow').textContent='▲';}
+}
+
+// ── SCHEDULE ──────────────────────────────────────────────────────────────────
+let curMonth=0;
+function buildSchedule(){
+  const tabs=document.getElementById('month-tabs');
+  tabs.innerHTML=months.map((m,i)=>`<button class="month-btn${i===0?' active':''}" onclick="setMonth(${i},this)">${m}</button>`).join('');
+  renderSched();
+}
+function setMonth(i,btn){
+  curMonth=i;
+  document.querySelectorAll('.month-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSched();
+}
+function renderSched(){
+  const tbody=document.getElementById('sched-body');
+  tbody.innerHTML=Object.entries(routeGroups).map(([id,r])=>{
+    const cells=[1,2,3,4].map(w=>r.weeks.includes(w)
+      ?`<td><div class="check-circle" style="background:${r.color}">✓</div></td>`
+      :`<td><div class="dash-circle">—</div></td>`).join('');
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:8px">
+        <div style="width:8px;height:8px;border-radius:50%;background:${r.color};flex-shrink:0"></div>
+        <div><strong style="font-size:13px;color:#111827">${id}</strong><br><span style="font-size:10px;color:#9ca3af">${r.name.split('—')[1]?.trim()}</span></div>
+      </div></td>
+      ${cells}
+      <td><span class="freq-badge" style="background:${r.color}20;color:${r.color}">${r.freq}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('sched-note').innerHTML=`<strong>📋 ${months[curMonth]} Planning Notes</strong><br>
+    • <strong>R1 (weekly)</strong>: 4 runs — high-frequency inner core.<br>
+    • <strong>R2 + R4</strong>: Both on Week 1 & 3 — stagger to different days to avoid truck conflict.<br>
+    • <strong>R3 (bi-weekly)</strong>: East corridor runs on Week 2 and Week 4.<br>
+    • <strong>R5 (monthly)</strong>: Schedule Week 2 — allows buffer if run is delayed.`;
+}
+
+// ── MONITOR ───────────────────────────────────────────────────────────────────
+let monRoute='R1';
+const deliveries={};
+facilities.forEach(f=>{deliveries[f.id]={delivered:0,onTime:true,notes:""};});
+
+function buildMonitor(){
+  const filter=document.getElementById('mon-filter');
+  filter.innerHTML=Object.entries(routeGroups).map(([id,r])=>
+    `<button class="rf-btn${id==='R1'?' active':''}" id="mfb-${id}" onclick="setMonRoute('${id}',this)" style="${id==='R1'?`border-color:${r.color};background:${r.color}15;color:${r.color}`:''}">
+      ${id}
+    </button>`).join('');
+  renderMonitor();
+}
+function setMonRoute(id,btn){
+  monRoute=id;
+  document.querySelectorAll('.rf-btn').forEach(b=>{b.classList.remove('active');b.style.cssText='';});
+  btn.classList.add('active');
+  const c=routeGroups[id].color;
+  btn.style.cssText=`border-color:${c};background:${c}15;color:${c}`;
+  renderMonitor();
+}
+function renderMonitor(){
+  const r=routeGroups[monRoute];
+  const facs=r.facs.map(id=>fMap[id]).filter(Boolean);
+  const planned=facs.reduce((s,f)=>s+f.cyl,0);
+  const actual=facs.reduce((s,f)=>s+(deliveries[f.id].delivered||0),0);
+  const done=facs.filter(f=>deliveries[f.id].delivered>0).length;
+  const pct=planned>0?Math.round(actual/planned*100):0;
+  document.getElementById('mon-stats').innerHTML=`
+    <div class="mon-stat"><div class="val" style="color:${r.color}">${done}/${facs.length}</div><div class="lbl">Facilities Delivered</div></div>
+    <div class="mon-stat"><div class="val" style="color:${r.color}">${actual}/${planned}</div><div class="lbl">Cylinders Delivered</div></div>
+    <div class="mon-stat"><div class="val" style="color:${r.color}">${pct}%</div><div class="lbl">Completion</div></div>`;
+  document.getElementById('mon-progress').style.width=pct+'%';
+  document.getElementById('mon-progress').style.background=r.color;
+  document.getElementById('mon-table').innerHTML=facs.map(f=>{
+    const d=deliveries[f.id];
+    const status=d.delivered===0?'#fff':d.delivered>=f.cyl?'#dcfce7':'#fef9c3';
+    return `<tr>
+      <td style="font-weight:500;color:#111827">${f.name}</td>
+      <td style="font-family:'DM Mono',monospace">${f.cyl}</td>
+      <td><input type="number" min="0" max="${f.cyl+10}" value="${d.delivered}" style="background:${status}" onchange="updateDel('${f.id}','delivered',this.value);renderMonitor()"></td>
+      <td><input type="checkbox" ${d.onTime?'checked':''} onchange="updateDel('${f.id}','onTime',this.checked)"></td>
+      <td><input type="text" placeholder="Remarks…" value="${d.notes}" onchange="updateDel('${f.id}','notes',this.value)"></td>
+    </tr>`;
+  }).join('');
+}
+function updateDel(id,field,val){
+  if(field==='delivered') deliveries[id].delivered=Math.max(0,+val);
+  else deliveries[id][field]=val;
+}
+
+// ── FEASIBILITY ───────────────────────────────────────────────────────────────
+let feasSort='dist';
+function sortFeas(by){
+  feasSort=by;
+  document.querySelectorAll('.sort-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderFeas();
+}
+function renderFeas(){
+  const sorted=[...facilities].sort((a,b)=>
+    feasSort==='dist'?a.dist-b.dist:
+    feasSort==='cyl'?b.cyl-a.cyl:
+    getTier(a).localeCompare(getTier(b)));
+  const recMap={"Highly Feasible":"Include in weekly/bi-weekly run","Feasible":"Include — optimise route order","Marginal":"Include with caution — monitor cost","Not Recommended":"Consider sub-depot or quarterly run"};
+  document.getElementById('feas-table').innerHTML=sorted.map((f,i)=>{
+    const t=getTier(f);
+    return `<tr style="background:${i%2===0?'#fff':'#fafafa'}">
+      <td style="font-family:'DM Mono',monospace;color:#9ca3af">${f.id}</td>
+      <td style="font-weight:500;color:#111827">${f.name}</td>
+      <td style="font-family:'DM Mono',monospace">${f.dist}km</td>
+      <td style="font-family:'DM Mono',monospace;font-weight:700">${f.cyl}</td>
+      <td>${tierBadge(t)}</td>
+      <td style="color:#6b7280;font-size:11px">${recMap[t]}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+buildSchedule();
+buildMonitor();
+renderFeas();
+</script>
+</body>
+</html>
